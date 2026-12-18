@@ -1,0 +1,197 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'tevtaboy4@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'name', 'englishName', 'primaryCategory', 'subCategory',
+          'area', 'addressDetail', 'phone', 'hours', 'specialty',
+          'isFeatured', 'verified', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'englishName', 'primaryCategory', 'subCategory',
+          'area', 'addressDetail', 'phone', 'hours', 'specialty',
+          'classLevel', 'mapsUrl', 'seasonalOffer',
+          'isFeatured', 'verified', 'ownerUid', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.name, 2, 120)
+        && isNonEmptyString(data.englishName, 2, 120)
+        && data.primaryCategory in ['education', 'shops', 'services']
+        && isNonEmptyString(data.subCategory, 2, 60)
+        && isNonEmptyString(data.area, 2, 80)
+        && isNonEmptyString(data.addressDetail, 4, 240)
+        && isNonEmptyString(data.phone, 5, 30)
+        && isNonEmptyString(data.hours, 3, 80)
+        && isNonEmptyString(data.specialty, 2, 300)
+        && isOptionalString(data, 'classLevel', 100)
+        && isOptionalString(data, 'mapsUrl', 300)
+        && isOptionalString(data, 'seasonalOffer', 200)
+        && data.isFeatured is bool
+        && data.verified is bool
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data, expectedListingId) {
+      return data.keys().hasAll(['listingId', 'authorUid', 'authorName', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['listingId', 'authorUid', 'authorName', 'rating', 'comment', 'createdAt'])
+        && data.listingId == expectedListingId
+        && isValidId(data.listingId)
+        && isValidId(data.authorUid)
+        && isNonEmptyString(data.authorName, 2, 80)
+        && data.rating is number
+        && data.rating >= 1
+        && data.rating <= 5
+        && isNonEmptyString(data.comment, 3, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPromotionProgress(data, expectedUserId) {
+      return data.keys().hasAll(['ownerUid', 'completedTaskIds', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'completedTaskIds', 'updatedAt'])
+        && data.ownerUid == expectedUserId
+        && isValidId(data.ownerUid)
+        && data.completedTaskIds is list
+        && data.completedTaskIds.size() <= 40
+        && (data.completedTaskIds.size() == 0 || (data.completedTaskIds[0] is string && data.completedTaskIds[0].size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId);
+      allow list: if resource.data.primaryCategory in ['education', 'shops', 'services'];
+
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (incoming().isFeatured == false && incoming().verified == false));
+
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'englishName', 'primaryCategory', 'subCategory',
+              'area', 'addressDetail', 'phone', 'hours', 'specialty',
+              'classLevel', 'mapsUrl', 'seasonalOffer',
+              'isFeatured', 'verified', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().isFeatured == existing().isFeatured
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'englishName', 'primaryCategory', 'subCategory',
+              'area', 'addressDetail', 'phone', 'hours', 'specialty',
+              'classLevel', 'mapsUrl', 'seasonalOffer', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      match /reviews/{reviewId} {
+        allow get: if isValidId(listingId) && isValidId(reviewId);
+        allow list: if resource.data.listingId == listingId;
+
+        allow create: if isVerifiedUser()
+          && isValidId(listingId)
+          && isValidId(reviewId)
+          && isValidReview(incoming(), listingId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/listings/$(listingId));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(listingId)
+          && isValidId(reviewId)
+          && (existing().authorUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /users/{userId}/promotionProgress/{progressId} {
+      allow get: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(progressId)
+        && (request.auth.uid == userId || isAdmin());
+
+      allow list: if isVerifiedUser()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(progressId)
+        && request.auth.uid == userId
+        && isValidPromotionProgress(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(progressId)
+        && request.auth.uid == userId
+        && isValidPromotionProgress(incoming(), userId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completedTaskIds', 'updatedAt']);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(progressId)
+        && request.auth.uid == userId;
+    }
+  }
+}

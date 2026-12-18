@@ -1,0 +1,8 @@
+{
+  "name": "پنڈی بھٹیاں گائیڈ — Pindi Bhattian Guide",
+  "description": "پنڈی بھٹیاں گائیڈ: تعلیمی ادارے، مین بازار کی مشہور دکانیں، ضروری خدمات اور مقامی کاروباری لسٹنگ ڈائریکٹری۔",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

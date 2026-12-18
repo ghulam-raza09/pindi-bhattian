@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "Listing": {
+      "title": "Listing",
+      "description": "A verified local business, educational institute, or essential service in Pindi Bhattian.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Display name of the business or institution in Urdu or bilingual format."
+        },
+        "englishName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "English transliteration or official name for SEO and JSON-LD."
+        },
+        "primaryCategory": {
+          "type": "string",
+          "enum": ["education", "shops", "services"],
+          "description": "Single primary category so search and filters remain clean."
+        },
+        "subCategory": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Specific sub-type such as School, College, Cloth Shop, Bakery, Hospital, Bank."
+        },
+        "area": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Neighborhood, chowk, or road in Pindi Bhattian (e.g., Main Bazaar, College Road)."
+        },
+        "addressDetail": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240,
+          "description": "Detailed landmark and street address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 30,
+          "description": "Verified public contact phone number."
+        },
+        "hours": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "Opening and closing hours."
+        },
+        "specialty": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300,
+          "description": "Key offerings, products, or academic focus."
+        },
+        "classLevel": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Class or degree level for educational institutions."
+        },
+        "mapsUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Google Maps or Google Business Profile URL."
+        },
+        "seasonalOffer": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Active seasonal offer such as Eid sale or Admissions open."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether the listing is part of the featured partner program."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the listing contact info has been confirmed."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the authenticated user who submitted the listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "englishName",
+        "primaryCategory",
+        "subCategory",
+        "area",
+        "addressDetail",
+        "phone",
+        "hours",
+        "specialty",
+        "isFeatured",
+        "verified",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Community review and rating on a Pindi Bhattian directory listing.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Parent listing document ID."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the authenticated reviewer."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public display name of the reviewer."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500,
+          "description": "Review feedback text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "listingId",
+        "authorUid",
+        "authorName",
+        "rating",
+        "comment",
+        "createdAt"
+      ]
+    },
+    "PromotionProgress": {
+      "title": "PromotionProgress",
+      "description": "User's 30-day promotion checklist completion state.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "completedTaskIds": {
+          "type": "array",
+          "description": "Bounded list of completed promotion task IDs (max 40)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "completedTaskIds", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Public directory of Pindi Bhattian educational institutions, shops, and essential services."
+    },
+    "/listings/{listingId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "User feedback and ratings attached to a listing."
+    },
+    "/users/{userId}/promotionProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/PromotionProgress" },
+      "description": "Private per-user 30-day promotion checklist progress."
+    }
+  }
+}
